@@ -1,3 +1,4 @@
+import os
 from typing import Generator
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -13,6 +14,9 @@ def normalize_database_url(raw_url: str) -> str:
         url = "postgresql+psycopg://" + url[len("postgres://"):]
     elif url.startswith("postgresql://") and "+psycopg" not in url and "+psycopg2" not in url:
         url = "postgresql+psycopg://" + url[len("postgresql://"):]
+    elif os.environ.get("VERCEL") and url == "sqlite:///./briefready.db":
+        # Vercel serverless bundles are read-only; /tmp is the only writable path.
+        url = "sqlite:////tmp/briefready.db"
     return url
 
 
