@@ -108,6 +108,14 @@ class AIService:
             return self._call_openai(system_prompt, user_prompt)
         raise AIServiceError(f"Unsupported AI_PROVIDER configured: {provider}")
 
+    @staticmethod
+    def _strip_schema_defaults(obj: Any) -> Any:
+        if isinstance(obj, dict):
+            return {k: AIService._strip_schema_defaults(v) for k, v in obj.items() if k != "default"}
+        if isinstance(obj, list):
+            return [AIService._strip_schema_defaults(item) for item in obj]
+        return obj
+
     def _call_gemini(self, system_prompt: str, user_prompt: str, schema_cls: type[BaseModel]) -> str:
         if not self.settings.GEMINI_API_KEY:
             raise AIServiceError("GEMINI_API_KEY is not configured in environment variables.")
@@ -119,13 +127,14 @@ class AIService:
                 api_key=self.settings.GEMINI_API_KEY,
                 http_options={"timeout": int(self.settings.AI_TIMEOUT_SECONDS * 1000)},
             )
+            response_schema = self._strip_schema_defaults(schema_cls.model_json_schema())
             response = client.models.generate_content(
                 model=self.settings.GEMINI_MODEL,
                 contents=user_prompt,
                 config=types.GenerateContentConfig(
                     system_instruction=system_prompt,
                     response_mime_type="application/json",
-                    response_schema=schema_cls,
+                    response_schema=response_schema,
                     temperature=0.1,
                 ),
             )
