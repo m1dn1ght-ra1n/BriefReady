@@ -130,6 +130,43 @@ def run_project_analysis(
         db.add(c_entity)
         persisted_conflicts.append(c_entity)
 
+    if not persisted_questions:
+        fallback_items: list[tuple[str, str, str, str | None]] = []
+        for c in persisted_conflicts:
+            if c.suggested_question:
+                fallback_items.append(("Conflict", c.suggested_question, c.explanation, c.source_evidence))
+        for req_entity in persisted_reqs:
+            if req_entity.classification and req_entity.classification.status == "Unclear":
+                fallback_items.append((
+                    req_entity.category,
+                    f"Could you clarify: {req_entity.statement}?",
+                    req_entity.classification.reason,
+                    req_entity.classification.source_quote,
+                ))
+        for req_entity in persisted_reqs:
+            if req_entity.classification and req_entity.classification.status == "Missing":
+                fallback_items.append((
+                    req_entity.category,
+                    f"What are the specific {req_entity.category.lower()} requirements for this project?",
+                    req_entity.classification.reason,
+                    None,
+                ))
+        for priority_idx, (cat, q_text, rationale, quote) in enumerate(fallback_items[:6], start=1):
+            norm_q = q_text.strip().lower()
+            if norm_q in seen_questions:
+                continue
+            seen_questions.add(norm_q)
+            q_entity = ClarificationQuestion(
+                request_id=project_req.id,
+                priority=priority_idx,
+                category=cat,
+                question=q_text,
+                rationale=rationale,
+                related_quote=quote,
+            )
+            db.add(q_entity)
+            persisted_questions.append(q_entity)
+
     readiness_entity = compute_readiness_score(
         request_id=project_req.id,
         requirements=persisted_reqs,

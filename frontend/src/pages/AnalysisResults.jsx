@@ -60,13 +60,13 @@ export default function AnalysisResults() {
 
       // Fetch supplementary endpoints if top-level analysis omits granular slices
       const [reqsRes, questionsRes, readinessRes, conflictsRes] = await Promise.all([
-        analysisData?.confirmed_requirements
+        analysisData?.requirements || analysisData?.confirmed_requirements
           ? Promise.resolve(null)
           : briefService.getRequirements(requestId).catch(() => null),
         analysisData?.clarification_questions || analysisData?.questions
           ? Promise.resolve(null)
           : briefService.getQuestions(requestId).catch(() => null),
-        analysisData?.readiness_score !== undefined
+        analysisData?.readiness?.score !== undefined || analysisData?.readiness_score !== undefined
           ? Promise.resolve(null)
           : briefService.getReadiness(requestId).catch(() => null),
         analysisData?.conflicts
@@ -77,8 +77,8 @@ export default function AnalysisResults() {
       setProject(reqData);
       setAnalysis({
         ...analysisData,
-        ...(reqsRes || {}),
-        ...(readinessRes || {}),
+        ...(Array.isArray(reqsRes) ? { requirements: reqsRes } : reqsRes || {}),
+        ...(readinessRes ? { readiness: readinessRes } : {}),
         ...(conflictsRes ? { conflicts: conflictsRes.conflicts || conflictsRes } : {}),
         ...(questionsRes
           ? { clarification_questions: questionsRes.questions || questionsRes }
@@ -214,7 +214,24 @@ export default function AnalysisResults() {
       analysis?.missing_requirements ||
       rawReqs.filter((r) => r.status === 'Missing')
   );
-  const vagueTerms = normalizeItemList(analysis?.vague_terms);
+  const rawVagueTerms = normalizeItemList(analysis?.vague_terms);
+  const vagueTerms =
+    rawVagueTerms.length > 0
+      ? rawVagueTerms
+      : Array.from(
+          new Map(
+            rawReqs
+              .flatMap((req) =>
+                (Array.isArray(req.vague_terms) ? req.vague_terms : []).map((term) => [
+                  String(term).toLowerCase(),
+                  {
+                    term,
+                    explanation: req.reason || 'Requires measurable acceptance criteria.',
+                  },
+                ])
+              )
+          ).values()
+        );
   const conflicts = normalizeItemList(analysis?.conflicts);
   const questions = normalizeItemList(
     analysis?.clarification_questions || analysis?.questions
@@ -371,9 +388,10 @@ export default function AnalysisResults() {
                 const reqText =
                   typeof item === 'string'
                     ? item
-                    : item.requirement || item.title || item.description;
-                const evidence = item?.evidence || item?.source_text || item?.quote;
-                const explanation = item?.explanation || item?.reason;
+                    : item.statement || item.requirement || item.title || item.description;
+                const evidence =
+                  item?.source_quote || item?.evidence || item?.source_text || item?.quote;
+                const explanation = item?.reason || item?.explanation;
 
                 return (
                   <div key={idx} className="p-5 space-y-2.5">
@@ -421,8 +439,9 @@ export default function AnalysisResults() {
                 const reqText =
                   typeof item === 'string'
                     ? item
-                    : item.requirement || item.title || item.description;
-                const evidence = item?.evidence || item?.source_text || item?.quote;
+                    : item.statement || item.requirement || item.title || item.description;
+                const evidence =
+                  item?.source_quote || item?.evidence || item?.source_text || item?.quote;
                 const reason =
                   item?.reason || item?.clarification_needed || item?.explanation;
 
@@ -473,8 +492,9 @@ export default function AnalysisResults() {
                 const label =
                   typeof item === 'string'
                     ? item
-                    : item.item || item.missing_info || item.title || item.field;
-                const importance = item?.importance || item?.why_important || item?.impact;
+                    : item.statement || item.item || item.missing_info || item.title || item.field;
+                const importance =
+                  item?.reason || item?.importance || item?.why_important || item?.impact;
                 const suggestion =
                   item?.suggested_clarification || item?.suggestion || item?.question;
 
@@ -577,9 +597,14 @@ export default function AnalysisResults() {
                 const title =
                   typeof conflict === 'string'
                     ? conflict
-                    : conflict.conflict || conflict.description || conflict.summary;
+                    : conflict.conflict ||
+                      conflict.description ||
+                      conflict.summary ||
+                      (conflict.statement_a && conflict.statement_b
+                        ? `${conflict.statement_a} vs. ${conflict.statement_b}`
+                        : conflict.statement_a || conflict.statement_b);
                 const explanation = conflict?.explanation;
-                const evidence = conflict?.evidence;
+                const evidence = conflict?.source_evidence || conflict?.evidence;
                 const question = conflict?.suggested_question || conflict?.clarification_question;
 
                 return (
