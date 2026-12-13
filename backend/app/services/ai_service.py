@@ -135,8 +135,8 @@ class AIService:
         except AIServiceError:
             raise
         except Exception as exc:
-            logger.error("Gemini API call failed: %s", type(exc).__name__)
-            raise AIServiceError("AI provider request failed or timed out.") from exc
+            logger.error("Gemini API call failed (%s): %s", type(exc).__name__, exc)
+            raise AIServiceError(f"Gemini API request failed ({type(exc).__name__}): {exc}") from exc
 
     def _call_openai(self, system_prompt: str, user_prompt: str) -> str:
         if not self.settings.OPENAI_API_KEY:
@@ -165,8 +165,8 @@ class AIService:
         except AIServiceError:
             raise
         except Exception as exc:
-            logger.error("OpenAI API call failed: %s", type(exc).__name__)
-            raise AIServiceError("AI provider request failed or timed out.") from exc
+            logger.error("OpenAI API call failed (%s): %s", type(exc).__name__, exc)
+            raise AIServiceError(f"OpenAI API request failed ({type(exc).__name__}): {exc}") from exc
 
     @staticmethod
     def _parse_json_payload(raw_text: str) -> dict[str, Any]:

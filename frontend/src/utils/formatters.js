@@ -54,12 +54,13 @@ export function normalizeErrorMessage(error, fallback = 'An unexpected error occ
   if (!error) return fallback;
   if (error.response) {
     const status = error.response.status;
+    const detail = error.response.data?.detail || error.response.data?.message;
     if (status === 401) return 'Your session has expired. Please sign in again.';
     if (status === 403) return 'You do not have permission to perform this action.';
     if (status === 404) return 'The requested project or resource could not be found.';
     if (status === 422) return 'Please check your input and ensure all required fields are valid.';
+    if (status === 502 && typeof detail === 'string' && detail.trim()) return detail;
     if (status >= 500) return 'The server encountered an issue processing your request. Please try again shortly.';
-    const detail = error.response.data?.detail || error.response.data?.message;
     if (typeof detail === 'string') return detail;
   }
   if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {

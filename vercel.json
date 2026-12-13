@@ -4,7 +4,8 @@
   "outputDirectory": "frontend/dist",
   "functions": {
     "api/index.py": {
-      "includeFiles": "backend/app/**"
+      "includeFiles": "backend/app/**",
+      "maxDuration": 60
     }
   },
   "rewrites": [
